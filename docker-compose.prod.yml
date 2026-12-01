@@ -31,6 +31,13 @@ services:
       - graphhopper
     ports:
       - "5217:5217"
+    # Server secrets (Jwt__SigningKey), written by hand on the server and never
+    # committed. See README.md, "Token signing key". The stack refuses to start
+    # without this file. An empty key is not detected here: the API then logs a
+    # warning and signs tokens with a random key.
+    env_file:
+      - path: .env.secrets
+        required: true
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       MongoDb__ConnectionString: mongodb://mongo:27017
