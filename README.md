@@ -98,6 +98,17 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5217/v0/auth/anonymous
 curl -I http://localhost:4200/                                                     # -> 200
 ```
 
+These checks only show that each service answers on its own port:
+
+- A `200` from `app-web` does not prove that the web app reaches the API.
+  `app-web` `v0.3.1`, the version in preprod, does not call it. Later versions
+  are published as production builds, where `apiUrl` is empty
+  (`src/environments/environment.prod.ts`), and their nginx does not relay
+  `/v0`: a `GET` on `/v0/...` on port `4200` returns the web page (`200`, HTML)
+  instead of reaching `api-back`.
+- A `202` from `api-back` does not prove that it reaches MongoDB or GraphHopper:
+  this route uses neither.
+
 Stop with `docker compose -f docker-compose.prod.yml down -v`.
 
 Still plain Docker Compose — no Kubernetes or Terraform at this team's scale.
