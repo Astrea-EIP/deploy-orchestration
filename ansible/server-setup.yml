@@ -88,10 +88,22 @@
             signed_by: /etc/apt/keyrings/docker.asc
           register: astrea_docker_repo
 
+        # A run stopped between adding the repository and refreshing the cache
+        # (#37) leaves the repository in place but unknown to apt: the next
+        # run sees no change on the repository, so it also checks that apt
+        # knows where to get docker-ce.
+        - name: Check that apt knows the Docker packages
+          ansible.builtin.command: apt-cache policy docker-ce
+          register: astrea_docker_policy
+          changed_when: false
+          check_mode: false  # read-only, also needed by --check
+
         - name: Refresh the apt cache after adding the repository
           ansible.builtin.apt:
             update_cache: true
-          when: astrea_docker_repo is changed  # noqa: no-handler
+          when: >-
+            astrea_docker_repo is changed
+            or 'download.docker.com' not in astrea_docker_policy.stdout
 
         - name: Install Docker, the Compose plugin and ufw
           ansible.builtin.apt:
