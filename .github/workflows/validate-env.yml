@@ -4,10 +4,17 @@ on:
   pull_request:
     paths:
       - "environments/*.yml"
+      - "scripts/validate_env.py"
+      - "tests/**"
+      - ".github/workflows/validate-env.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  # Pull access to the GHCR images, to check that each version is published.
+  # Requires deploy-orchestration to have read access on each package
+  # (package settings, "Manage Actions access").
+  packages: read
 
 concurrency:
   group: validate-env-${{ github.ref }}
@@ -28,6 +35,9 @@ jobs:
 
       - name: Install dependencies
         run: pip install pyyaml requests
+
+      - name: Unit tests
+        run: python -m unittest discover tests
 
       - name: Validate preprod
         run: python scripts/validate_env.py environments/preprod.yml
