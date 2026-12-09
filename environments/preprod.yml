@@ -13,7 +13,7 @@ services:
 
   api-back:
     repo: Astrea-EIP/api-back
-    version: v0.10.0
+    version: v0.10.1
 
   core-moteur:
     repo: Astrea-EIP/core-moteur
