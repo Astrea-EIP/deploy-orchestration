@@ -27,6 +27,20 @@ python scripts/validate_env.py environments/preprod.yml
 python scripts/validate_env.py environments/prod.yml
 ```
 
+For each service, the script checks that the version tag exists in the
+service repository and that the matching image is published on GHCR
+(`app-web` -> `app-web`, `api-back` -> `api-back`, `core-moteur` ->
+`graphhopper`; `app-mobile` has no image, only its tag is checked). The
+packages are private: set `GHCR_TOKEN` to a token with `read:packages` (for
+example `GHCR_TOKEN=$(gh auth token)` if your `gh` login has that scope).
+`--skip-images` only checks the tags.
+
+The script has unit tests (simulated GitHub and GHCR answers, no network):
+
+```bash
+python -m unittest discover tests
+```
+
 ## Running the whole stack locally
 
 `docker-compose.yml` starts the full Astrea stack in one command: MongoDB,
