@@ -95,6 +95,13 @@ is not published on the host; only `api-back` reaches it on the Compose
 network (use `docker compose exec` to query it for debugging). Its memory is
 capped (`mem_limit: 1424m`, `-Xmx1024m -XX:+UseSerialGC`).
 
+GraphHopper has a Docker `healthcheck` on its own `GET /health`. `api-back`
+only starts once GraphHopper is `healthy` (`depends_on` with
+`condition: service_healthy`), and `docker compose -f docker-compose.prod.yml ps`
+shows `starting`, `healthy` or `unhealthy` for it. If the engine never becomes
+healthy, `up` stops with `dependency failed to start` and `api-back` is not
+started: check `docker compose -f docker-compose.prod.yml logs graphhopper`.
+
 The health checks above are for the local stack only. Here `api-back` runs in
 Production, so Swagger is not served (`/swagger` answers `404`), and
 GraphHopper's `/health` on `8989` is not reachable from the host. Check with:

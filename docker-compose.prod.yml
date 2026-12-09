@@ -22,13 +22,29 @@ services:
       # SerialGC is forced: the JVM picks G1 above ~1.8 GB of container memory,
       # and G1 runs out of memory at this heap size while loading the graph.
       JAVA_OPTS: "-Xmx1024m -XX:+UseSerialGC"
+    # GET /health answers "OK" (200) once the graph is loaded. curl ships in
+    # the image (checked on graphhopper v0.4.0 and v0.5.0). Startup measured
+    # at 2 to 3 s with the pre-built graph (25 Nov. test, 4 GB VM), hence a
+    # short probe interval during start_period and a 30 s margin before
+    # failures count.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8989/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
 
   api-back:
     image: ghcr.io/astrea-eip/api-back:${API_BACK_VERSION}
     restart: unless-stopped
+    # api-back only starts once the engine answers, so the first routes do
+    # not fail while GraphHopper loads its graph.
     depends_on:
-      - mongo
-      - graphhopper
+      mongo:
+        condition: service_started
+      graphhopper:
+        condition: service_healthy
     ports:
       - "5217:5217"
     # Server secrets (Jwt__SigningKey), written by hand on the server and never
