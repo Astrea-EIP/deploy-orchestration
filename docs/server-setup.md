@@ -16,7 +16,8 @@ time: a second run changes nothing.
 - Creates the deployment directory, owned by `deploy`, mode `0750`.
 
 It never creates, reads or overwrites `.env.secrets`: that file is written by
-hand on the server (see the README, "Token signing key"). The playbook only
+hand on the server (see the README, "Token signing key"), and neither does it
+touch `.env.mongo` (README, "Database credentials"). The playbook only
 reports whether it is missing or has the wrong mode or owner.
 
 It does not clone the repository, log in to GHCR, or start the stack: that is
@@ -57,8 +58,10 @@ Docker writes its own iptables rules for published ports, and those bypass
 `ufw`. A port published by a compose file (`ports:`) is reachable from outside
 even though `ufw` denies it. `ufw` alone therefore does not guarantee "22, 80
 and 443 only": `docker-compose.prod.yml` must publish nothing but the reverse
-proxy's 80 and 443 (planned in #18; today it still publishes 27017, 8989, 5217
-and 4200).
+proxy's 80 and 443 (planned in #18; today it still publishes 5217 and 4200).
+MongoDB and GraphHopper are not published: only `api-back` reaches them on
+the Compose network, and MongoDB requires authentication (#36, README,
+"Database credentials").
 
 ## Testing the playbook
 

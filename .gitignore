@@ -5,6 +5,7 @@ data/
 # server secrets — never committed.
 .env
 .env.secrets
+.env.mongo
 
 # Real server inventory (addresses, keys), see docs/server-setup.md.
 ansible/inventory.yml

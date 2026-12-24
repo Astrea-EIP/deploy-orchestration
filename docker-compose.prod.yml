@@ -2,11 +2,17 @@
 # building from source. See README.md: generate the .env file first with
 # scripts/render_env.py, then `docker compose -f docker-compose.prod.yml up`.
 services:
+  # Not published on the host (Docker would bypass ufw, see docs/server-setup.md):
+  # only api-back reaches it on the Compose network. Authentication is on: the
+  # root account comes from .env.mongo, written by hand on the server and never
+  # committed (README.md, "Database credentials"). MongoDB only reads these
+  # variables when it creates an empty volume.
   mongo:
     image: mongo:7
     restart: unless-stopped
-    ports:
-      - "27017:27017"
+    env_file:
+      - path: .env.mongo
+        required: true
     volumes:
       - astrea-mongo-data:/data/db
 
@@ -31,16 +37,16 @@ services:
       - graphhopper
     ports:
       - "5217:5217"
-    # Server secrets (Jwt__SigningKey), written by hand on the server and never
-    # committed. See README.md, "Token signing key". The stack refuses to start
-    # without this file. An empty key is not detected here: the API then logs a
-    # warning and signs tokens with a random key.
+    # Server secrets (Jwt__SigningKey and MongoDb__ConnectionString, which holds
+    # the database password), written by hand on the server and never
+    # committed. See README.md, "Token signing key" and "Database credentials".
+    # The stack refuses to start without this file. An empty key is not detected
+    # here: the API then logs a warning and signs tokens with a random key.
     env_file:
       - path: .env.secrets
         required: true
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      MongoDb__ConnectionString: mongodb://mongo:27017
       MongoDb__DatabaseName: astrea_proto
       GraphHopper__BaseUrl: http://graphhopper:8989
 
