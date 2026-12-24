@@ -4,10 +4,19 @@ on:
   pull_request:
     paths:
       - "environments/*.yml"
+      - "scripts/**"
+      - "tests/**"
+      - "docker-compose*.yml"
+      - ".env.*.example"
+      - ".github/workflows/validate-env.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  # Pull access to the GHCR images, to check that each version is published.
+  # Requires deploy-orchestration to have read access on each package
+  # (package settings, "Manage Actions access"); without it, the check fails.
+  packages: read
 
 concurrency:
   group: validate-env-${{ github.ref }}
@@ -29,12 +38,36 @@ jobs:
       - name: Install dependencies
         run: pip install pyyaml requests
 
+      - name: Unit tests
+        run: python -m unittest discover tests
+
       - name: Validate preprod
         run: python scripts/validate_env.py environments/preprod.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Tags only: prod still points to v0.1.0, which has no published image.
+      # Drop --skip-images with the first promotion to prod.
       - name: Validate prod
-        run: python scripts/validate_env.py environments/prod.yml
+        run: python scripts/validate_env.py --skip-images environments/prod.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  compose:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      # The example files stand in for the server secrets: Compose only reads
+      # the files here, nothing is started.
+      - name: Check the compose files
+        run: |
+          for example in .env.*.example; do cp "$example" "${example%.example}"; done
+          python scripts/render_env.py environments/preprod.yml > .env
+          docker compose -f docker-compose.prod.yml --env-file .env config --quiet
+          docker compose -f docker-compose.yml config --quiet
