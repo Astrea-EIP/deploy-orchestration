@@ -4,14 +4,14 @@ For each service it checks that the version is a vX.Y.Z Git tag that exists
 in the service repository and, for services shipped as a container image,
 that ghcr.io/<owner>/<image>:<version> is published.
 
-Usage: python scripts/validate_env.py [--skip-images] environments/preprod.yml
+Usage: python scripts/validate_env.py [--skip-images | --allow-denied] environments/preprod.yml
 
 Credentials (all optional, read from the environment):
 - GITHUB_TOKEN: GitHub API token, used for the tag check.
 - GHCR_USERNAME / GHCR_TOKEN: registry credentials with read:packages, used
   for the image check. GHCR_TOKEN falls back to GITHUB_TOKEN. The Astrea-EIP
   packages are private: without a token that can read them, the image check
-  fails with an "access denied" error.
+  fails with an "access denied" error (a warning with --allow-denied).
 
 The output is plain ASCII so that it prints on any console (including the
 cp1252 Windows console).
@@ -155,11 +155,18 @@ def image_error(name, version, repository, status):
     return f"{name}: could not check {image} (unexpected answer from {GHCR_REGISTRY})"
 
 
-def validate(file, check_images=True):
+def warn(message):
+    """Prints a warning, shown as an annotation on a GitHub Actions run."""
+    prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "[WARNING] "
+    print(f"{prefix}{message}")
+
+
+def validate(file, check_images=True, allow_denied=False):
     with open(file, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
 
     errors = []
+    unchecked = []
 
     if "environment" not in data:
         errors.append("Missing environment field")
@@ -196,7 +203,10 @@ def validate(file, check_images=True):
 
         repository = image_repository(repo, image)
         status = check_image(repository, version)
-        if status != IMAGE_PRESENT:
+        if status == IMAGE_DENIED and allow_denied:
+            unchecked.append(name)
+            warn("image not checked, " + image_error(name, version, repository, status))
+        elif status != IMAGE_PRESENT:
             errors.append(image_error(name, version, repository, status))
 
     if errors:
@@ -205,7 +215,12 @@ def validate(file, check_images=True):
             print(f"- {e}")
         return False
 
-    scope = "tags and images" if check_images else "tags only, images skipped"
+    if not check_images:
+        scope = "tags only, images skipped"
+    elif unchecked:
+        scope = f"tags; images not checked: {', '.join(unchecked)}"
+    else:
+        scope = "tags and images"
     print(f"[OK] {file} is valid ({scope})")
     return True
 
@@ -213,13 +228,21 @@ def validate(file, check_images=True):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Validate an environment file.")
     parser.add_argument("file", help="environments/<name>.yml")
-    parser.add_argument(
+    images = parser.add_mutually_exclusive_group()
+    images.add_argument(
         "--skip-images",
         action="store_true",
         help="only check the Git tags, not the GHCR images",
     )
+    images.add_argument(
+        "--allow-denied",
+        action="store_true",
+        help="only warn when GHCR refuses access to an image (a missing image still fails)",
+    )
     args = parser.parse_args(argv)
-    if not validate(args.file, check_images=not args.skip_images):
+    if not validate(
+        args.file, check_images=not args.skip_images, allow_denied=args.allow_denied
+    ):
         sys.exit(1)
 
 

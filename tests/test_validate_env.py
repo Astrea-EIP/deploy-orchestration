@@ -108,6 +108,20 @@ class ValidateEnvTest(unittest.TestCase):
         self.assertEqual(out.count("access denied"), 3)
         self.head.assert_not_called()
 
+    def test_allow_denied_only_warns_and_says_images_not_checked(self):
+        self.head.return_value = response(403)
+        ok, out = self.run_validate(allow_denied=True)
+        self.assertTrue(ok)
+        self.assertEqual(out.count("image not checked"), 3)
+        self.assertIn("images not checked: app-web, api-back, core-moteur", out)
+        self.assertNotIn("tags and images", out)
+
+    def test_allow_denied_still_fails_on_missing_image(self):
+        self.head.side_effect = lambda url, **kwargs: response(404 if "app-web" in url else 403)
+        ok, out = self.run_validate(allow_denied=True)
+        self.assertFalse(ok)
+        self.assertIn("app-web: image ghcr.io/astrea-eip/app-web:v0.3.1 not found on GHCR", out)
+
     def test_unexpected_registry_answer(self):
         self.head.return_value = response(500)
         ok, out = self.run_validate()
