@@ -12,10 +12,12 @@ This page documents the local promotion flow from `preprod` to `prod`.
 
 ## Updating the map
 
-The routing graph is built when `core-moteur` publishes an image, not on the
-server. To update the map (or change the GraphHopper profiles):
+The routing graph is built by the `core-moteur` publish workflow, not on the
+server. A tag that changes nothing in `graphhopper/` may reuse the previous
+image and its map. To update the map (or change the GraphHopper profiles):
 
-1. Publish a new `core-moteur` version tag. The publish workflow downloads the
+1. Publish a new `core-moteur` version tag that changes `graphhopper/` (a dated
+   comment is enough to refresh the map). The publish workflow downloads the
    OSM extract, builds the graph and pushes `ghcr.io/astrea-eip/graphhopper:<tag>`.
 2. Change the `core-moteur` version to that tag in `environments/preprod.yml`
    through a pull request and validate it. `core-moteur` is the only entry: its
