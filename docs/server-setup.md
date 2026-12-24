@@ -64,7 +64,8 @@ and 4200).
 
 `ansible/tests/run.sh` runs `--syntax-check`, `ansible-lint`, then the playbook
 twice on a throwaway Ubuntu 24.04 container with systemd, fails if the second
-run reports any change, and checks the resulting state (including that a
+run reports any change, checks that a run stopped before the apt cache refresh
+is repaired by the next one (#37), and checks the resulting state (including that a
 hand-written `.env.secrets` is left untouched). It needs Docker and the tools
 above:
 

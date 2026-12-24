@@ -3,7 +3,9 @@
 #   1. ansible-playbook --syntax-check and ansible-lint
 #   2. first run on a fresh Ubuntu 24.04 container (systemd): must succeed
 #   3. second run: must report changed=0
-#   4. the resulting state (Docker, Compose, deploy user, keys, firewall,
+#   4. a run stopped before the apt cache refresh is repaired by the next run
+#      (#37), and the run after that reports changed=0
+#   5. the resulting state (Docker, Compose, deploy user, keys, firewall,
 #      deployment directory) and that a hand-written .env.secrets is untouched
 #
 # Needs Docker on the machine, plus ansible-core, ansible-lint and the
@@ -71,6 +73,22 @@ changed=$(recap_changed "$LOG_DIR/run2.log")
 echo "second run: changed=$changed"
 [[ $changed == 0 ]] || fail "second run changed $changed task(s), the playbook is not idempotent"
 
+step "Repair a run stopped before the apt cache refresh (#37)"
+# The Docker repository stays in place but apt has no list for it, as if a
+# previous run had stopped between adding the repository and refreshing the
+# cache. The rest of the cache is fresh, so only the playbook's own check can
+# notice it.
+in_target 'apt-get purge -y -qq docker-ce docker-ce-cli containerd.io \
+    docker-buildx-plugin docker-compose-plugin >/dev/null 2>&1; \
+    rm -f /var/lib/apt/lists/download.docker.com_*'
+ANSIBLE_FORCE_COLOR=0 ansible-playbook -i "$INVENTORY" server-setup.yml \
+    | tee "$LOG_DIR/run3.log" \
+    || fail "the playbook did not repair a run stopped before the apt cache refresh"
+ANSIBLE_FORCE_COLOR=0 ansible-playbook -i "$INVENTORY" server-setup.yml \
+    | tee "$LOG_DIR/run4.log"
+changed=$(recap_changed "$LOG_DIR/run4.log")
+[[ $changed == 0 ]] || fail "run after the repair changed $changed task(s)"
+
 step "Check the resulting state"
 in_target 'systemctl is-active docker' >/dev/null || fail "docker service is not active"
 in_target 'systemctl is-enabled docker' >/dev/null || fail "docker service is not enabled"
@@ -96,4 +114,4 @@ opened=$(grep -E 'ALLOW IN' <<<"$ufw" | awk '{print $1}' | sort -u | tr '\n' ' '
 secrets_after=$(in_target "sha256sum $DEPLOY_DIR/.env.secrets; stat -c '%a %U' $DEPLOY_DIR/.env.secrets")
 [[ $secrets_before == "$secrets_after" ]] || fail ".env.secrets was modified by the playbook"
 
-printf '\nOK: syntax, lint, first run, second run changed=0, final state checked.\n'
+printf '\nOK: syntax, lint, first run, second run changed=0, repair after a stopped run, final state checked.\n'
