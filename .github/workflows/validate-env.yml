@@ -15,8 +15,7 @@ permissions:
   contents: read
   # Pull access to the GHCR images, to check that each version is published.
   # Requires deploy-orchestration to have read access on each package
-  # (package settings, "Manage Actions access"). Without it, --allow-denied
-  # below shows a warning: the images are then not checked.
+  # (package settings, "Manage Actions access"); without it, the check fails.
   packages: read
 
 concurrency:
@@ -43,7 +42,7 @@ jobs:
         run: python -m unittest discover tests
 
       - name: Validate preprod
-        run: python scripts/validate_env.py --allow-denied environments/preprod.yml
+        run: python scripts/validate_env.py environments/preprod.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
