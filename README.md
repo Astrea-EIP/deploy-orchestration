@@ -221,7 +221,8 @@ chmod 600 .env.mongo .env.secrets
 - MongoDB reads `.env.mongo` **only when its volume is empty**. Changing the
   password later in that file does nothing: change it in MongoDB first
   (`db.changeUserPassword`), then in both files, then
-  `docker compose -f docker-compose.prod.yml up -d api-back`.
+  `docker compose -f docker-compose.prod.yml up -d mongo api-back` (`mongo`
+  too: the backup command below reads the password from its environment).
 - A volume created before authentication was turned on stays open: recreate it
   (`down -v`, data lost) or create the user by hand. No server was deployed
   before this change.
@@ -234,6 +235,17 @@ chmod 600 .env.mongo .env.secrets
   docker compose -f docker-compose.prod.yml exec mongo mongosh --quiet --eval 'db.adminCommand({listDatabases: 1}).ok'
   # -> MongoServerError: Command listDatabases requires authentication
   docker compose -f docker-compose.prod.yml logs api-back | grep -i mongo   # -> no authentication error
+  ```
+- A plain `mongodump` now fails (`listDatabases requires authentication`).
+  Backups (#12) must log in. These commands read the credentials already in the
+  container, so the cron job stores no password, and `--config` keeps it out of
+  the process list:
+
+  ```bash
+  # backup
+  docker compose -f docker-compose.prod.yml exec -T mongo bash -c 'mongodump --config <(printf "password: %s\n" "$MONGO_INITDB_ROOT_PASSWORD") -u "$MONGO_INITDB_ROOT_USERNAME" --authenticationDatabase admin --db astrea_proto --gzip --archive' > backup.gz
+  # restore (--drop replaces the existing collections)
+  docker compose -f docker-compose.prod.yml exec -T mongo bash -c 'mongorestore --config <(printf "password: %s\n" "$MONGO_INITDB_ROOT_PASSWORD") -u "$MONGO_INITDB_ROOT_USERNAME" --authenticationDatabase admin --drop --gzip --archive' < backup.gz
   ```
 
 The local `docker-compose.yml` does not need a key: the API prints the warning
