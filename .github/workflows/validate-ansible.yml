@@ -1,0 +1,39 @@
+name: Validate Ansible playbook
+
+# Lance ansible/tests/run.sh : syntaxe, ansible-lint, puis le playbook sur un
+# conteneur Ubuntu jetable. Aucun vrai serveur n'est contacté.
+on:
+  pull_request:
+    paths:
+      - "ansible/**"
+      - ".github/workflows/validate-ansible.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-ansible-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and the collections
+        run: |
+          pip install -r ansible/requirements.txt
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Test the playbook on a throwaway container
+        run: ansible/tests/run.sh
