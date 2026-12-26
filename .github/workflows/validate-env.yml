@@ -1,14 +1,8 @@
 name: Validate environments
 
 on:
+  # No path filter: a required check that does not run blocks the pull request.
   pull_request:
-    paths:
-      - "environments/*.yml"
-      - "scripts/**"
-      - "tests/**"
-      - "docker-compose*.yml"
-      - ".env.*.example"
-      - ".github/workflows/validate-env.yml"
   workflow_dispatch:
 
 permissions:
@@ -71,3 +65,15 @@ jobs:
           python scripts/render_env.py environments/preprod.yml > .env
           docker compose -f docker-compose.prod.yml --env-file .env config --quiet
           docker compose -f docker-compose.yml config --quiet
+
+  # Single result for the jobs above: the check to require on main, under the
+  # same name as in the other repositories. Add new jobs to `needs`.
+  ci:
+    if: always()
+    needs: [validate, compose]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
